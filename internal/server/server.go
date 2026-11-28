@@ -198,6 +198,7 @@ func (s *Server) registerWithCore(ctx context.Context) error {
 		Offers:       linkOffers,
 		Portable:     portable,
 		Capabilities: capabilities,
+		Entities:     entities,
 		Uses:         linkUses,
 		Services:     serviceUses,
 	}
@@ -341,6 +342,15 @@ func (s *Server) Router() http.Handler {
 			r.Get("/pocket/search", core.SearchHandler(s.pocketSearch))
 			r.Get("/pocket/day/{date}", core.DayHandler(s.pocketDay))
 			r.Get("/pocket/widget", core.WidgetHandler(s.pocketWidget))
+			// Pocket Core's "Attach from Pocket" picker (attach.go) and "Linked from"
+			r.Get("/pocket/attach", core.AttachHandler(s.pocketAttach))
+			r.Get("/pocket/attach/{id}/thumb", s.pocketAttachThumb)
+			r.Get("/pocket/backlinks", s.core.BacklinksHandler("documents", func(r *http.Request) string {
+				if u := userFrom(r.Context()); u != nil {
+					return u.Email
+				}
+				return ""
+			}))
 
 			r.Get("/documents", s.handleListDocuments)
 			r.Post("/documents", s.handleUpload)

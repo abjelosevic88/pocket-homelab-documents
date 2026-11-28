@@ -29,7 +29,7 @@ func capHarness(t *testing.T) (*harness, *fakeCapCore) {
 	t.Helper()
 	fc := &fakeCapCore{}
 	scopes := map[string]string{"search": core.ScopeSearch, "day": core.ScopeDay, "widget": core.ScopeWidget, "capture": core.ScopeCapture,
-		"read": "documents:read", "write": "documents:write"}
+		"attach": core.ScopeAttach, "read": "documents:read", "write": "documents:write"}
 	fc.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -507,6 +507,15 @@ func TestPocketLinkScopes(t *testing.T) {
 		{"documents:read", req("GET", "/api/v1/pocket/widget"), false},
 		{"documents:write", req("POST", "/api/v1/pocket/capture"), false},
 		{"documents:read", req("GET", "/api/v1/documents"), true},
+		// Pocket Core's "Attach from Pocket": the list and a small picture, read only
+		{core.ScopeAttach, req("GET", "/api/v1/pocket/attach?q=x"), true},
+		{core.ScopeAttach, req("GET", "/api/v1/pocket/attach/12/thumb"), true},
+		{core.ScopeAttach, req("POST", "/api/v1/pocket/attach"), false},
+		{core.ScopeAttach, req("GET", "/api/v1/documents/12/thumb"), false},
+		{core.ScopeAttach, req("GET", "/api/v1/documents/12/download"), false},
+		{core.ScopeAttach, req("GET", "/api/v1/pocket/search?q=x"), false},
+		{core.ScopeSearch, req("GET", "/api/v1/pocket/attach"), false},
+		{"documents:read", req("GET", "/api/v1/pocket/attach"), false},
 	} {
 		if got := linkAllows([]string{c.scope}, c.r); got != c.want {
 			t.Errorf("%s %s %s = %v, want %v", c.scope, c.r.Method, c.r.URL.Path, got, c.want)
@@ -529,6 +538,13 @@ func TestManifestCapabilities(t *testing.T) {
 	search, _ := m["search"].(map[string]any)
 	day, _ := m["day"].(map[string]any)
 	widget, _ := m["widget"].(map[string]any)
+	attach, _ := m["attach"].(map[string]any)
+	if attach == nil || attach["kinds"].([]any)[0] != "document" {
+		t.Fatalf("attach: %v", m["attach"])
+	}
+	if ents, _ := m["entities"].([]any); len(ents) != 1 || ents[0].(map[string]any)["kind"] != "document" || ents[0].(map[string]any)["path"] != "/documents/{id}" {
+		t.Fatalf("entities: %v", m["entities"])
+	}
 	if search == nil || day == nil || widget == nil || m["capture"] != nil {
 		t.Fatalf("capabilities: %v %v %v %v", search, day, widget, m["capture"])
 	}
@@ -542,7 +558,7 @@ func TestManifestCapabilities(t *testing.T) {
 	for _, o := range m["offers"].([]any) {
 		offered[o.(map[string]any)["scope"].(string)] = true
 	}
-	for _, sc := range []string{"documents:read", "documents:write", core.ScopeSearch, core.ScopeDay, core.ScopeWidget, core.ScopeMoveExport, core.ScopeMoveImport} {
+	for _, sc := range []string{"documents:read", "documents:write", core.ScopeSearch, core.ScopeDay, core.ScopeWidget, core.ScopeAttach, core.ScopeMoveExport, core.ScopeMoveImport} {
 		if !offered[sc] {
 			t.Errorf("%s is not offered", sc)
 		}

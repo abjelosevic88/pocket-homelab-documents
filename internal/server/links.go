@@ -48,15 +48,22 @@ var portable = &core.Portable{
 	},
 }
 
-// capabilities is what Pocket Search, Pocket Day and Pocket Hub may ask
-// Documents (docs/capabilities.md in pocket-homelab-core): one route each,
-// answered in capabilities.go. Register adds the pocket:* offers. There is no
-// quick capture: a document is a file, not a line of text.
+// capabilities is what Pocket Search, Pocket Day, Pocket Hub and Pocket Core's
+// "Attach from Pocket" picker may ask Documents (docs/capabilities.md and
+// docs/attach.md in pocket-homelab-core): one route each, answered in
+// capabilities.go and attach.go. Register adds the pocket:* offers. There is
+// no quick capture: a document is a file, not a line of text.
 var capabilities = core.Capabilities{
 	Search: &core.Searchable{What: "Your documents, by title, the text read from them, correspondent, type, tags and notes", Kinds: []string{"document"}, Bangs: []string{"docs", "documents"}},
 	Day:    &core.DayFeed{Label: "Documents", One: "document", Many: "documents", Unit: "count", What: "The documents you added that day and the ones dated that day"},
 	Widget: &core.Widget{Title: "Documents", What: "What waits in your inbox or could not be read, then the documents you added last"},
+	Attach: &core.Attachable{What: "Your documents", Kinds: []string{"document"}},
 }
+
+// entities are the kinds of item Documents holds and the page that opens one
+// (docs/refs.md in pocket-homelab-core): pocket://documents/document/12 is
+// /documents/12 here, and a pasted /documents/12 address maps back to it.
+var entities = []core.Entity{{Kind: "document", Name: "Document", Path: "/documents/{id}"}}
 
 type linkRoute struct {
 	methods string

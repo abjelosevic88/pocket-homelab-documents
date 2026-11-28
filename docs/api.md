@@ -80,6 +80,16 @@ Three routes answer in the shape every Pocket app uses (Pocket Core, `docs/capab
 
 There is no `POST /pocket/capture`: a document is a file, not a line of text.
 
+## Attach from Pocket and Linked from
+
+Pocket Core's *Attach from Pocket* picker lets another app attach one of your documents by its address (`pocket://documents/document/12`, which opens `/documents/12`); nothing is copied. Core reads two routes with a two-minute pick token (link scope `pocket:attach`, which opens these two and nothing else). They list only your own documents: one another account shared with you is not offered.
+
+| | | |
+| --- | --- | --- |
+| `GET /pocket/attach?q=&accept=&limit=&cursor=` | `pocket:attach` | `{items: [{id, kind: "document", title, sub, mime, size, date, url, thumb}], next}`: the newest added first, or for `q` the best match first (the search syntax below works). `mime`/`size` are the archived PDF's when there is one, else the original file's; `accept` (`application/pdf,image/*`) keeps only those; pass `next` back as `cursor` for more |
+| `GET /pocket/attach/{id}/thumb` | `pocket:attach` | the document's thumbnail (else its first page) as `image/jpeg`, 2 MB at most |
+| `GET /pocket/backlinks?kind=document&id=` | (your session) | `{items: [{uri, app, app_name, title, url, …}]}`: what in your other Pocket apps links to the document, shown as *Linked from* under its details |
+
 ## Search syntax
 
 `invoice ikea` both words (prefixes match) · `"amount due"` phrase · `-draft` without · `tag:x` `#x` `-tag:x` · `from:x` `type:x` `path:x` (`none` for unset) · `created:2024` `created:2024-05` `created:2023..2024` `created:>2024-01-01` `created:30d` `created:month` · `added:…` · `asn:12` `asn:10..20` · `is:inbox` `is:untagged` `is:favorite` `is:failed` `is:pdf` `is:image` · `has:notes` `has:asn` · `field:name=value` · `title:x`.

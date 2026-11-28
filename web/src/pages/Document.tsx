@@ -12,6 +12,7 @@ import { ReviewAction } from '../components/Review'
 import { Picker } from '../components/Picker'
 import { TagChip } from '../components/docs'
 import { Select } from '../components/Select'
+import { LinkedFrom } from '../pocket-ui/LinkedFrom'
 
 type Tab = 'details' | 'content' | 'notes' | 'history' | 'similar' | 'versions'
 
@@ -219,6 +220,7 @@ export default function DocumentPage() {
                 </tbody>
               </table>
             </div>}
+            {tab === 'details' && <LinkedFrom kind="document" id={doc.id} />}
             {tab === 'content' && <div className="grid" style={{ gap: 8 }}>
               <p className="muted small">The text OCR read{doc.content_edited && ', corrected by hand'} ({(form.content || '').length.toLocaleString()} characters). Edits are saved with the document and searched; running OCR again keeps them unless forced.</p>
               <textarea className="content-edit" value={form.content || ''} onChange={e => setForm({ ...form, content: e.target.value })} spellCheck={false} />
