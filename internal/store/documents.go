@@ -1379,3 +1379,29 @@ func (s *Store) Neighbours(ctx context.Context, userID, id int64) (prev, next in
 	_ = s.DB.QueryRowContext(ctx, `SELECT id FROM documents WHERE user_id = ? AND deleted_at IS NULL AND (created < ? OR (created = ? AND id < ?)) ORDER BY created DESC, id DESC LIMIT 1`, userID, created, created, id).Scan(&next)
 	return prev, next
 }
+
+// RecordDocuments lists every live document of a person, without its text,
+// with tags and custom fields filled (for the listed-fields route).
+func (s *Store) RecordDocuments(ctx context.Context, userID int64) ([]*Document, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+docCols+` FROM documents d WHERE d.user_id = ? AND d.deleted_at IS NULL ORDER BY d.id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	var docs []*Document
+	for rows.Next() {
+		d, err := scanDoc(rows, false, false)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		docs = append(docs, d)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := 0; i < len(docs); i += 500 {
+		s.fillRelations(ctx, docs[i:min(i+500, len(docs))])
+	}
+	return docs, nil
+}

@@ -195,7 +195,7 @@ func (s *Server) registerWithCore(ctx context.Context) error {
 		URL: s.cfg.CoreAppURL, PublicURL: s.cfg.BaseURL, HealthPath: "/healthz", EnvPrefix: "DOCUMENTS",
 		Category:     "Files",
 		Publishes:    []string{"documents.added", "documents.processed", "documents.updated", "documents.deleted", "documents.failed", "documents.shared"},
-		Offers:       linkOffers,
+		Offers:       append(append([]core.Offer(nil), linkOffers...), records.Offer()),
 		Portable:     portable,
 		Capabilities: capabilities,
 		Entities:     entities,
@@ -440,6 +440,8 @@ func (s *Server) Router() http.Handler {
 
 			r.Get("/export", s.handleExport)
 			r.Get(strings.TrimPrefix(core.PortablePath, "/api/v1"), portable.Handler())
+			// the listed fields only, for Pocket Insights (records.go, pocket:records)
+			r.Get(strings.TrimPrefix(core.RecordsPath, "/api/v1"), s.recordsHandler())
 			r.Post("/import", s.handleImport)
 			r.Post("/import/paperless", s.handleImportPaperless)
 			r.Post("/import/paperless/test", s.handleTestPaperless)
