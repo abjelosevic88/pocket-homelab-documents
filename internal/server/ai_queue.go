@@ -36,9 +36,18 @@ func (s *Server) runAI(ctx context.Context, d *store.Document, mode aiFillMode, 
 	}
 	params, _ := json.Marshal(mode)
 	rec.Params = params
-	res, err := s.aiFill(ctx, d, mode, actor)
+	res, err := s.aiFill(ctx, d, mode, actor, !manual)
 	rec.Model = firstNonEmpty(res.Model, rec.Model)
+	if why, refused := s.aiKeyRefused(d.UserID, err); refused {
+		// no API key in Pocket AI: the document waits, its tries stay
+		rec.Status, rec.Error, rec.NextTryAt = "pending", why, time.Now().UTC().Add(aiKeyWait).Format(time.RFC3339Nano)
+		_ = s.store.SaveDocAI(ctx, rec)
+		return res, err
+	}
 	if err != nil {
+		if !manual && pocketAITooOld(err) {
+			err = errors.New(pocketAITooOldMessage)
+		}
 		rec.Status, rec.Error, rec.NextTryAt = "error", clip(err.Error(), 500), ""
 		if !manual {
 			if rec.Attempts < len(aiBackoff) {
@@ -113,6 +122,7 @@ func (s *Server) aiRound(ctx context.Context) int {
 		return 0
 	}
 	ready := map[int64]bool{}
+	keyWhy := map[int64]string{} // people whose Pocket AI has no API key
 	taken := 0
 	for _, rec := range due {
 		if ctx.Err() != nil {
@@ -122,11 +132,19 @@ func (s *Server) aiRound(ctx context.Context) int {
 		if !seen {
 			client, _, _ := s.aiFor(ctx, rec.UserID)
 			ok = client != nil
+			if ok {
+				if key := s.aiKeyStatus(ctx, rec.UserID); key.missing() {
+					ok, keyWhy[rec.UserID] = false, aiKeyMessage
+				}
+			}
 			ready[rec.UserID] = ok
 		}
 		if !ok {
 			// look again in a while, not every minute
-			rec.NextTryAt = time.Now().UTC().Add(15 * time.Minute).Format(time.RFC3339Nano)
+			rec.NextTryAt = time.Now().UTC().Add(aiKeyWait).Format(time.RFC3339Nano)
+			if why := keyWhy[rec.UserID]; why != "" {
+				rec.Status, rec.Error = "pending", why
+			}
 			_ = s.store.SaveDocAI(ctx, &rec)
 			continue
 		}
@@ -144,6 +162,11 @@ func (s *Server) aiRound(ctx context.Context) int {
 		_ = json.Unmarshal(rec.Params, &mode)
 		mode.Event = true
 		if res, err := s.runAI(ctx, d, mode, "ai", false); err != nil {
+			if why, refused := s.aiKeyRefused(rec.UserID, err); refused {
+				ready[rec.UserID], keyWhy[rec.UserID] = false, why // the rest of this person's documents wait too
+				taken--
+				continue
+			}
 			s.log.Warn("ai", "doc", d.ID, "err", err)
 		} else if len(res.Applied) > 0 {
 			s.log.Info("ai filled in", "doc", d.ID, "applied", strings.Join(res.Applied, ", "))
@@ -192,6 +215,10 @@ func (s *Server) handleAIBackfill(w http.ResponseWriter, r *http.Request) {
 	_ = decode(r, &in)
 	if client, _, detail := s.aiFor(ctx, uid); client == nil {
 		writeErr(w, http.StatusServiceUnavailable, "AI is not available: "+detail)
+		return
+	}
+	if s.aiKeyStatus(ctx, uid).missing() {
+		writeErr(w, http.StatusForbidden, aiKeyMessage)
 		return
 	}
 	params, _ := json.Marshal(aiFillMode{Fill: true})

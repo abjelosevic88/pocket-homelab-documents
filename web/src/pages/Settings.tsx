@@ -187,6 +187,7 @@ function AI() {
   return (
     <div className="stack loose">
       <Section title="Fill in new documents" icon="sparkles" actions={<span className={`badge ${f.ai_configured ? 'ok' : 'warn'}`}>{f.ai_configured ? 'ready' : 'not set up'}</span>} sub="After OCR, the AI reads the text and names the document, sets the date on the paper, the correspondent, type, storage path and tags, records key facts (amount, numbers, due and expiry dates) as custom fields and writes a short summary. It follows how you already file: your lists with how often you use each, and your recent documents as examples. What you chose while uploading stays. When the AI is not reachable, the document waits and is read as soon as it is; a failed try is repeated later.">
+        {f.ai_api_key_missing && <div className="callout warning small" role="status"><Icon name="alert" size={15} /><span>Filling in documents automatically needs an API key (Anthropic, OpenAI or Google) in Pocket AI. Until one is there, new documents wait. On a document, More → Fill in with AI works now.{f.ai_api_key_setup_url && <> <a href={f.ai_api_key_setup_url} target="_blank" rel="noreferrer">Set it up →</a></>}</span></div>}
         <SettingRow title="Fill in new documents with AI" help="Runs on every new document. On any document: More → Fill in with AI."><Switch label="Fill in new documents with AI" checked={f.ai_auto} onChange={v => setF({ ...f, ai_auto: v })} /></SettingRow>
         <SettingRow title="Create what is missing" help="A new correspondent, type, up to 2 tags and custom fields (Amount, Invoice number, Valid until…) when nothing of yours fits. Off: it only picks from your lists."><Switch label="Create what is missing" checked={f.ai_create} onChange={v => setF({ ...f, ai_create: v })} /></SettingRow>
         <SettingRow title="Take filed documents out of the Inbox" help="Once the AI has set a correspondent and a type. Off: they stay in the Inbox for you to look over."><Switch label="Take filed documents out of the Inbox" checked={f.ai_inbox} onChange={v => setF({ ...f, ai_inbox: v })} /></SettingRow>
@@ -197,7 +198,7 @@ function AI() {
           <Field label="Text generation" help="Automatic prefers your enabled Pocket AI connection. Without one, it uses your saved OpenAI settings.">
             <Segmented size="sm" label="Text generation provider" value={provider} onChange={v => setF({ ...f, ai_provider: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'pocket', label: 'Pocket AI', disabled: !coreOn, title: coreOn ? undefined : 'Needs Pocket Core' }, { value: 'openai', label: 'OpenAI' }]} />
           </Field>
-          <p className="muted small" role="status">Saved selection: {f.ai_status?.detail}. Pocket AI uses your connected Claude account.</p>
+          <p className="muted small" role="status">Saved selection: {f.ai_status?.detail}.{f.ai_pocket ? ' In Pocket AI, what this app does by itself (new documents, the queue) runs on your API key; what you press runs on the key too when one is saved, otherwise on your Claude sign-in.' : ''}</p>
           {!coreOn && <NeedsCore />}
           {coreOn && provider !== 'openai' && <PocketModelSelect value={f.ai_pocket_model || ''} onChange={v => setF({ ...f, ai_pocket_model: v })} />}
           {(provider === 'openai' || provider === 'auto') && <div className="stack">
@@ -209,7 +210,7 @@ function AI() {
         </div>
       </Section>
       <div className="row"><button type="button" className="btn primary" onClick={() => { save(key ? { ai_key: key } : {}); setKey('') }} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
-      <AIBackfill ready={!!f.ai_configured} />
+      <AIBackfill ready={!!f.ai_configured && !f.ai_api_key_missing} />
     </div>
   )
 }

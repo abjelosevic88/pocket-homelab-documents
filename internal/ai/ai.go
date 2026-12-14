@@ -40,6 +40,19 @@ func New(baseURL, key, model string) *Client {
 	return &Client{BaseURL: strings.TrimRight(baseURL, "/"), Key: key, Model: model, HTTP: &http.Client{Timeout: 150 * time.Second}}
 }
 
+// Background returns a client for work the app does by itself (a new
+// document filed after OCR, the queue). Pocket AI runs those only on the
+// person's API key, never on their Claude sign-in; a personal OpenAI key is
+// an API key already, so nothing changes there.
+func (c *Client) Background() *Client {
+	if c == nil || c.Pocket == nil {
+		return c
+	}
+	cp := *c
+	cp.Pocket = c.Pocket.Background()
+	return &cp
+}
+
 // Configured reports whether a key is set.
 func (c *Client) Configured() bool { return c != nil && (c.Pocket != nil || c.Key != "") }
 

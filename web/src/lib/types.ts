@@ -106,6 +106,11 @@ export interface Settings {
   ai_pocket_model: string
   ai_status?: { provider: string; selected: string; ready: boolean; detail: string }
   ai_configured: boolean
+  /** the AI in use is Pocket AI (not the person's own OpenAI key) */
+  ai_pocket?: boolean
+  /** Pocket AI has no API key: what the app does by itself waits (clicks still work) */
+  ai_api_key_missing?: boolean
+  ai_api_key_setup_url?: string
   ai_url: string
   ai_key_set: boolean
   ai_model: string

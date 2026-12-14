@@ -58,6 +58,7 @@ type Server struct {
 	folders     map[int64]*docFolder
 	wake        chan struct{} // nudges the workers
 	aiWake      chan struct{} // nudges the AI's queue
+	aiKeys      aiKeyCache    // does Pocket AI have the person's API key (ai_key.go)
 	workersOn   bool
 	processing  sync.Map // document id → job id while a worker has it
 }

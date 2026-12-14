@@ -23,6 +23,7 @@ func (s *Server) isAdmin(r *http.Request) bool {
 func (s *Server) publicSettings(r *http.Request, st store.Settings) map[string]any {
 	tools := ocr.Detect(r.Context(), s.cfg.GotenbergURL)
 	_, aiStatus := s.inferenceFor(r.Context(), me(r), st.AIProvider, st.AIKey != "")
+	aiKey := s.aiKeyStatus(r.Context(), me(r))
 	return map[string]any{
 		"title": st.Title, "setup_complete": st.SetupComplete,
 		"ocr_language": st.OCRLanguage, "ocr_mode": st.OCRMode, "ocr_deskew": st.OCRDeskew, "ocr_rotate": st.OCRRotate, "ocr_clean": st.OCRClean,
@@ -35,6 +36,7 @@ func (s *Server) publicSettings(r *http.Request, st store.Settings) map[string]a
 		"money_mode": st.MoneyMode, "money_url": st.MoneyURL, "money_token_set": st.MoneyToken != "", "money_account": st.MoneyAccount,
 		"notify_url": st.NotifyURL,
 		"ai_auto":    st.AIAuto, "ai_provider": aiStatus.Provider, "ai_pocket_model": st.AIPocketModel, "ai_status": aiStatus, "ai_configured": aiStatus.Ready,
+		"ai_pocket": aiKey.uses, "ai_api_key_missing": aiKey.missing(), "ai_api_key_setup_url": aiKey.setupURL,
 		"ai_url": st.AIURL, "ai_key_set": st.AIKey != "", "ai_model": st.AIModel, "ai_model_effective": firstNonEmpty(st.AIModel, ai.DefaultModel), "ai_context": st.AIContext,
 		"ai_create": st.AICreate, "ai_inbox": st.AIInbox,
 		"core":             s.core.Configured(),
@@ -137,6 +139,7 @@ func (s *Server) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "save settings")
 		return
 	}
+	s.aiKeys.forget(uid) // another provider, another answer
 	st, _ = s.store.GetSettings(ctx, uid)
 	writeJSON(w, http.StatusOK, s.publicSettings(r, st))
 }

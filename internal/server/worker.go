@@ -216,11 +216,17 @@ func (s *Server) processJob(ctx context.Context, j *store.Job) error {
 		d, _ = s.store.GetDocumentAny(ctx, d.ID, true)
 		if st, _ := s.store.GetSettings(ctx, d.UserID); st.AIAuto && strings.TrimSpace(d.Content) != "" {
 			mode := aiFillMode{Title: p.AITitle, Date: p.DetectDate || p.AIDate}.keepSet(&before)
-			if client, _, detail := s.aiFor(ctx, d.UserID); client != nil {
+			if client, _, detail := s.aiFor(ctx, d.UserID); client != nil && s.aiKeyStatus(ctx, d.UserID).missing() {
+				s.queueAI(ctx, d, mode, aiKeyMessage)
+				logf("AI: Pocket AI has no API key for automatic work; the document waits for one (Fill in with AI on the document works now)")
+			} else if client != nil {
 				s.store.JobProgress(ctx, j.ID, "AI is filling in the details", "")
 				mode.InJob = true
 				res, err := s.runAI(ctx, d, mode, "ai", false)
+				_, refused := s.aiKeyRefused(d.UserID, err)
 				switch {
+				case refused:
+					logf("AI: Pocket AI has no API key for automatic work; the document waits for one (Fill in with AI on the document works now)")
 				case err != nil:
 					logf("AI: %v (tried again later)", err)
 				case len(res.Applied) > 0:

@@ -165,11 +165,17 @@ type aiAnswer struct {
 	Reason  string `json:"reason"`
 }
 
-func (s *Server) aiFill(ctx context.Context, d *store.Document, mode aiFillMode, actor string) (aiFillResult, error) {
+// aiFill reads one document. With auto nobody pressed anything (a new
+// document after OCR, the queue): the request is marked as background, which
+// Pocket AI runs only on the person's API key (ai_key.go).
+func (s *Server) aiFill(ctx context.Context, d *store.Document, mode aiFillMode, actor string, auto bool) (aiFillResult, error) {
 	var res aiFillResult
 	client, st, detail := s.aiFor(ctx, d.UserID)
 	if client == nil {
 		return res, fmt.Errorf("AI is not available: %s", detail)
+	}
+	if auto {
+		client = client.Background()
 	}
 	uid := d.UserID
 	if mode.Fill {
